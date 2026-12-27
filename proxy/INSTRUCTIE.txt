@@ -1,0 +1,76 @@
+════════════════════════════════════════════════════════════════
+  SILENT — AI-PROXY: je API-key verstoppen (voor de publieke demo)
+════════════════════════════════════════════════════════════════
+
+Eerst eerlijk: een key "verstoppen" IN de websitecode bestaat niet.
+Alles wat in app.js of index.html staat, kan elke bezoeker zien met
+rechtsklik → pagina inspecteren. Daarom staat je key hier NIKS in de
+code — maar als GEHEIM op een gratis Cloudflare Worker. De app praat
+tegen jouw worker, en de worker plakt de key er pas in de cloud bij.
+De browser van een bezoeker krijgt de key nooit te zien.
+
+Duur: ± 5 minuten. Kosten: gratis (Cloudflare free plan).
+Je nodig hebt: een gratis Cloudflare-account (dash.cloudflare.com)
+en je Z.ai API-key.
+
+────────────────────────────────────────────────────────────────
+Stappen
+────────────────────────────────────────────────────────────────
+1. Ga naar https://dash.cloudflare.com → maak (gratis) account.
+
+2. Links in het menu: Workers & Pages → Create application →
+   Create Worker. Naam: bijv. "silent-ai" → Deploy.
+
+3. Klik op "Edit code". Verwijder alles wat er staat en plak de
+   volledige inhoud van worker.mjs (staat naast dit bestand).
+   → Deploy.
+
+4. Nu de key als geheim opslaan:
+   In je worker: Settings → Variables and Secrets → Add
+      Type:   Secret
+      Name:   ZAI_KEY
+      Value:  jouw Z.ai API-key
+   → Save. (De key staat nu op de server, nooit in de site.)
+
+5. Bovenaan de worker-pagina staat je URL, bijv.:
+      https://silent-ai.jouwnaam.workers.dev
+
+6. Open SILENT → AI ecologist → Set up AI:
+      Provider:   Z.ai · GLM (own credits)
+      API key:    LEEG LATEN
+      Proxy URL:  https://silent-ai.jouwnaam.workers.dev
+   → Test connection. Komt er "✅ connection works"? → Save.
+
+Klaar. Vanaf nu krijgt iedereen die je SILENT-link opent AI-advies
+zonder eigen key. Zonder proxy vallen metingen netjes terug op de
+quick checks, dus er kan niks kapot.
+
+────────────────────────────────────────────────────────────────
+Goed om te weten
+────────────────────────────────────────────────────────────────
+• Standaard model is glm-4.5-flash. Wil je een ander model (bv.
+  glm-4.6)? Zet het bij "model" in het AI-paneel, of pas in de
+  worker de regel `model: body.model || 'glm-4.5-flash'` aan.
+• Is je key ooit per ongeluk gelekt (bv. in een chat geplakt)?
+  Maak meteen een NIEUWE key in je Z.ai-dashboard en update
+  ZAI_KEY bij stap 4. Oude key intrekken.
+• Zet in je Z.ai-dashboard een spend-limiet, dan kan er nooit
+  onverwacht veel van je credits af.
+• In het app-paneel kan het veld "API key" óók nog gebruikt worden
+  voor jezelf (key alleen in jouw browser). De proxy is voor
+  bezoekers. Beide mogen, proxy wint als proxy-URL is ingevuld.
+
+────────────────────────────────────────────────────────────────
+Wat er technisch gebeurt (kort)
+────────────────────────────────────────────────────────────────
+browser  →  POST {model, messages}  →  jouw worker
+worker   →  zelfde verzoek + Authorization: Bearer <ZAI_KEY>  →  api.z.ai
+api.z.ai →  antwoord  →  worker geeft het 1-op-1 terug aan de browser
+
+Geen audio gaat over de lijn: alleen de gedetecteerde soorten en
+akoestische metingen, niets anders.
+
+Let op: de worker biedt ook GET /geo (levert het land van de
+bezoeker, zonder opslag). SILENT gebruikt dat voor de taalkeuze:
+Nederland/België → Nederlands, rest → Engels. Verwijder de worker
+niet, anders valt de taaldetectie terug op Engels.

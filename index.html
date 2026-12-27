@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Record or upload nature audio, identify species with BirdNET entirely in your browser, and get honest tips to make your patch healthier. Your audio never leaves your device.">
+<title>SILENT · capture your forest, in sound</title>
+<link rel="stylesheet" href="styles.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#3e7d54">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+</head>
+<body>
+
+<div id="simple-app">
+  <header class="s-head">
+    <div class="s-brand">
+      <span class="s-logo">SILENT</span>
+      <span class="s-tag">Your forest, heard.</span>
+      <span class="chip-version">demo</span>
+    </div>
+    <button class="lang-btn" id="lang-btn" type="button" title="Switch language / Taal wisselen">NL</button>
+  </header>
+
+  <main class="s-main">
+
+    <div class="s-hero">
+      <h1>Capture <span class="u">your forest</span>, in sound</h1>
+      <p>Record where you stand, or upload an audio clip. SILENT hears which species are around. BirdNET, a bird-sound AI, runs entirely in your browser and turns that into concrete tips to make your patch healthier. No upload, no server: your audio never leaves your device.</p>
+    </div>
+
+    <div class="s-grid">
+
+      <div class="s-col" id="sec-rec">
+        <div class="s-sec">1 · Record &amp; submit</div>
+
+        <!-- NEW MEASUREMENT -->
+        <section class="s-card">
+        <h3>🎙️ New measurement</h3>
+
+        <div class="rec-row">
+          <button class="rec-btn" id="rec-btn" aria-label="Record"><span class="rec-inner"></span></button>
+          <div class="rec-meta">
+            <div class="rec-timer" id="rec-timer">00:00</div>
+            <div class="rec-status" id="rec-status">Tap to record</div>
+            <div class="rec-live" id="rec-live" hidden><span class="live-dot"></span>live</div>
+          </div>
+        </div>
+        <div id="rec-playback"></div>
+
+        <div class="s-divider"><span>or</span></div>
+
+        <div class="dropzone" id="dropzone" tabindex="0">
+          <div class="dz-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M5 11a7 7 0 0 0 14 0"/><line x1="12" y1="18" x2="12" y2="21"/></svg>
+          </div>
+          <div class="dz-title">Drop your audio file here</div>
+          <div class="dz-or">or</div>
+          <button class="btn primary" id="pick-btn">Choose a file</button>
+          <input type="file" id="file-input" accept="audio/*" hidden>
+          <div class="dz-note">WAV, MP3 or any other recording · the file stays on your device</div>
+        </div>
+        <div id="file-playback"></div>
+
+        <details class="how">
+          <summary>How does it work?</summary>
+          <div class="s-trust">
+            <div>🎧 Best results: 1 minute of quiet recording</div>
+            <div>🧠 Species detection via BirdNET. First measurement loads the model (~95 MB)</div>
+            <div>🎙️ Sound only, no cameras needed</div>
+            <div>🌿 Every measurement comes with advice for a healthier patch</div>
+            <div>🔒 Everything stays local in your browser: audio and analysis</div>
+          </div>
+        </details>
+      </section>
+
+      </div>
+
+      <div class="s-col" id="sec-meet">
+        <div class="s-sec">2 · Your measurements</div>
+
+        <!-- YOUR MEASUREMENTS -->
+        <section class="s-card">
+        <h3>📊 Your measurements <span class="chip model-chip idle" id="model-chip">🧠 BirdNET: loads on first measurement</span></h3>
+        <p class="s-card-sub">Everything you actually submitted, with the real species the model hears and honest advice for a healthier patch. The first measurement loads the model (~95 MB, one-time); after that it just works.</p>
+        <div class="hist-controls">
+          <label class="save-toggle"><input type="checkbox" id="save-toggle" checked> <span>Save measurements</span></label>
+          <span class="note" id="save-note"></span>
+          <button class="btn sm" id="clear-btn" data-action="hist-clear" hidden>🗑️ Clear all</button>
+        </div>
+        <div id="hist-list"></div>
+        <button class="btn" id="export-btn" data-action="export" hidden>⬇️ Export measurements (.txt)</button>
+      </section>
+
+      </div>
+
+    </div>
+
+    <div class="s-sec" id="sec-loc">3 · Location &amp; AI</div>
+
+    <!-- LOCATIE -->
+    <div class="s-card loc slim" id="loc-card">
+      <div class="loc-teaser">
+        <span class="a-emoji">📍</span>
+        <div class="grow">
+          <h3>Location of your measurements</h3>
+          <p>Add your location. It stays local in your browser and appears in your export. With a location, the AI ecologist tailors your advice to your region: native plants and habitat tips that actually fit your area.</p>
+        </div>
+        <button class="btn sm" data-loc="open">Add location</button>
+      </div>
+    </div>
+
+  </main>
+  <nav class="m-nav" aria-label="Quick navigation">
+    <a href="#sec-rec"><span class="m-ic">🎙️</span><span>Record</span></a>
+    <a href="#sec-meet"><span class="m-ic">📊</span><span>Measurements</span></a>
+    <a href="#sec-loc"><span class="m-ic">📍</span><span>Location</span></a>
+  </nav>
+  <footer class="s-foot">SILENT · test version · species detection: BirdNET+ (Cornell Lab of Ornithology &amp; Chemnitz University of Technology) · CC BY-NC-SA, non-commercial · <a href="telefoon.html" class="foot-link">📱 Phone version</a></footer>
+</div>
+
+<div class="toast" id="toast">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><line x1="12" y1="8" x2="12" y2="13"/><circle cx="12" cy="16.4" r="0.4" fill="currentColor"/></svg>
+  <span id="toast-msg">Test version.</span>
+</div>
+
+<script src="app.js"></script>
+<script>
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('sw.js').catch(function () {});
+  });
+}
+</script>
+</body>
+</html>

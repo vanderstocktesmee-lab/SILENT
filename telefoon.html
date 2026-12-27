@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#f6f8f2">
+<title>SILENT — telefoonversie</title>
+<style>
+/* ============================================================
+   SILENT — telefoonversie
+   Op pc: preview in een telefoonframe. Op een echte gsm: fullscreen.
+   ============================================================ */
+:root {
+  --bg: #f6f8f2;
+  --panel: #ffffff;
+  --panel-2: #f1f5ec;
+  --panel-3: #e7ecdf;
+  --border: #e1e8dc;
+  --border-2: #cfdcc9;
+  --text: #1f2b22;
+  --dim: #57685a;
+  --muted: #6f8073;
+  --accent: #3e7d54;
+  --accent-strong: #4a8c5f;
+  --accent-tint: rgba(62, 125, 84, 0.09);
+  --amber: #c98a26;
+  --amber-tint: rgba(201, 138, 38, 0.13);
+  --red: #b04a3f;
+  --red-tint: rgba(176, 74, 63, 0.11);
+  --sans: "Inter", "SF Pro Text", -apple-system, "Segoe UI", system-ui, sans-serif;
+  --mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: var(--sans);
+  color: var(--text);
+  background: linear-gradient(160deg, #eef3e8 0%, #dfe9dc 100%);
+  min-height: 100vh;
+}
+
+/* ------------------------------------------------ podium + frame (alleen op pc) */
+.stage {
+  min-height: 100vh;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  padding: 36px 16px 28px;
+  gap: 18px;
+}
+.stage-note { color: #5c6e60; font-size: 12.5px; text-align: center; line-height: 1.6; }
+.stage-note a { color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+
+.phone {
+  width: 392px; height: 846px; max-height: calc(100vh - 110px);
+  background: #0d1410;
+  border-radius: 56px;
+  padding: 12px;
+  box-shadow: 0 30px 80px rgba(20, 45, 30, 0.35), 0 4px 14px rgba(20, 45, 30, 0.2);
+  position: relative;
+  flex: 0 0 auto;
+}
+.screen {
+  width: 100%; height: 100%;
+  border-radius: 44px;
+  overflow: hidden;
+  background: var(--bg);
+  position: relative;
+  display: flex; flex-direction: column;
+}
+/* ------------------------------------------------ onderbalk met tabs */
+.tabbar {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 4px;
+  background: var(--panel);
+  border-top: 1px solid var(--border);
+  padding: 6px 10px calc(12px + env(safe-area-inset-bottom, 0px));
+  position: relative;
+  z-index: 30;
+}
+.tabbar.hidden { display: none; }
+.tab {
+  flex: 1;
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  background: none; border: 0; padding: 7px 0 6px; border-radius: 12px;
+  font-family: var(--sans); font-size: 10.5px; font-weight: 700;
+  color: var(--muted); cursor: pointer;
+}
+.tab .t-ico { font-size: 20px; line-height: 1; filter: grayscale(1); opacity: .5; transition: filter .2s, opacity .2s, transform .2s; }
+.tab.active { color: var(--accent); }
+.tab.active .t-ico { filter: none; opacity: 1; transform: translateY(-1px); }
+.tabbar::after {
+  content: ""; position: absolute; bottom: 4px; left: 50%;
+  transform: translateX(-50%);
+  width: 120px; height: 4px; border-radius: 99px;
+  background: #0d1410; opacity: .9;
+}
+
+@media (max-width: 520px), (max-height: 720px) {
+  .stage { padding: 0; gap: 0; }
+  .stage-note { display: none; }
+  .phone { width: 100%; height: 100vh; max-height: none; border-radius: 0; padding: 0; box-shadow: none; }
+  .screen { border-radius: 0; }
+}
+
+/* ------------------------------------------------ app in het scherm */
+.app { flex: 1; overflow-y: auto; display: flex; flex-direction: column; }
+.app::-webkit-scrollbar { width: 0; height: 0; }
+
+.m-head {
+  display: flex; align-items: center; gap: 10px;
+  padding: 12px 20px 10px;
+  border-bottom: 1px solid var(--border);
+  position: sticky; top: 0; z-index: 10;
+  background: rgba(250, 252, 247, 0.94);
+  backdrop-filter: blur(8px);
+}
+.m-logo { font-size: 16px; font-weight: 800; letter-spacing: 0.28em; color: var(--accent); }
+.m-tag { color: var(--muted); font-size: 11px; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chip-version {
+  font-size: 9.5px; font-weight: 700; letter-spacing: 0.07em;
+  padding: 2px 7px; border-radius: 99px;
+  background: var(--amber-tint); color: #8a6415;
+  border: 1px solid rgba(201, 138, 38, 0.35);
+}
+.m-main { flex: 1; padding: 20px 18px 30px; max-width: 480px; width: 100%; margin: 0 auto; }
+.m-step { display: none; }
+.m-step.active { display: block; animation: fadeUp .3s ease; }
+@keyframes fadeUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+/* ------------------------------------------------ chips & knoppen */
+.chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 11px; font-weight: 650;
+  padding: 3px 9px; border-radius: 99px; white-space: nowrap;
+}
+.chip .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.chip.ok { background: var(--accent-tint); color: #2f6a45; }
+
+.btn {
+  font-family: var(--sans);
+  font-size: 14px; font-weight: 650;
+  padding: 13px 18px;
+  border-radius: 14px;
+  border: 1px solid var(--border-2);
+  background: var(--panel);
+  color: var(--text);
+  cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 46px;
+  width: 100%;
+}
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.primary:active { background: #35704a; }
+.btn.sm { font-size: 13px; padding: 10px 14px; min-height: 42px; width: auto; }
+
+/* ------------------------------------------------ stap 1 */
+.m-hero h1 { font-size: 26px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; }
+.m-hero .u { color: var(--accent); }
+.m-hero p { color: var(--dim); font-size: 14px; margin-top: 10px; line-height: 1.6; }
+
+.dropzone {
+  margin-top: 20px;
+  border: 1.5px dashed var(--border-2);
+  background: var(--panel);
+  border-radius: 18px;
+  padding: 30px 20px;
+  text-align: center;
+  cursor: pointer;
+}
+.dropzone:active { border-color: var(--accent); background: var(--accent-tint); }
+.dz-icon {
+  width: 50px; height: 50px; margin: 0 auto 12px;
+  border-radius: 15px; background: var(--accent-tint);
+  display: flex; align-items: center; justify-content: center; color: var(--accent);
+}
+.dz-icon svg { width: 24px; height: 24px; }
+.dz-title { font-weight: 650; font-size: 14.5px; }
+.dz-or { color: var(--muted); font-size: 12px; margin: 8px 0 10px; }
+.dz-note { color: var(--muted); font-size: 11.5px; margin-top: 13px; }
+
+.m-trust { margin-top: 22px; display: flex; flex-direction: column; gap: 8px; }
+.m-trust > div {
+  background: var(--panel); border: 1px solid var(--border);
+  border-radius: 12px; padding: 11px 14px;
+  color: var(--dim); font-size: 12.5px;
+}
+
+.m-card { margin-top: 14px; background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 16px 18px; }
+.m-card h3 { font-size: 14px; margin-bottom: 8px; }
+/* ------------------------------------------------ opnemen */
+.rec-center { display: flex; flex-direction: column; align-items: center; gap: 12px; margin: 34px 0 8px; }
+.rec-btn {
+  width: 96px; height: 96px; border-radius: 50%;
+  border: 6px solid rgba(176, 74, 63, 0.22);
+  background: var(--red); cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 10px 24px rgba(176, 74, 63, 0.25);
+  transition: transform .15s;
+}
+.rec-btn:active { transform: scale(.95); }
+.rec-inner { width: 36px; height: 36px; border-radius: 50%; background: #fff; transition: width .25s, height .25s, border-radius .25s; }
+.rec-btn.recording { border-color: rgba(176, 74, 63, 0.45); animation: recpulse 1.4s ease infinite; }
+.rec-btn.recording .rec-inner { width: 26px; height: 26px; border-radius: 7px; }
+@keyframes recpulse { 0%, 100% { box-shadow: 0 10px 24px rgba(176, 74, 63, 0.25); } 50% { box-shadow: 0 10px 34px rgba(176, 74, 63, 0.5); } }
+.rec-timer { font-family: var(--mono); font-size: 22px; font-weight: 700; letter-spacing: .06em; color: var(--text); }
+.rec-status { font-size: 12.5px; color: var(--muted); text-align: center; }
+.rec-status.err { color: var(--red); font-weight: 650; }
+.rec-live { display: flex; align-items: center; gap: 7px; font-size: 11px; font-weight: 700; color: var(--red); letter-spacing: .08em; }
+.rec-live[hidden] { display: none; }
+.live-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--red); animation: blink 1s ease infinite; }
+@keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+.pb-card audio { width: 100%; margin-top: 10px; }
+.pb-actions { margin-top: 12px; display: flex; flex-direction: column; gap: 9px; }
+
+/* ------------------------------------------------ resultaten */
+.hist-item {
+  width: 100%; display: flex; align-items: center; gap: 12px; text-align: left;
+  background: var(--panel); border: 1px solid var(--border);
+  border-radius: 16px; padding: 12px 14px; margin-bottom: 10px;
+  font-family: var(--sans); color: var(--text);
+}
+.hist-score {
+  flex: 0 0 auto; width: 46px; height: 46px; border-radius: 50%;
+  background: var(--accent-tint); color: var(--accent);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 19px; line-height: 1;
+}
+.hist-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.hist-info b { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hist-info > span { font-size: 11px; color: var(--muted); }
+.hist-tag {
+  flex: 0 0 auto; font-size: 10px; font-weight: 700; color: var(--dim);
+  background: var(--panel-3); border-radius: 99px; padding: 4px 8px; white-space: nowrap;
+}
+.empty-state {
+  border: 1.5px dashed var(--border-2); border-radius: 16px;
+  padding: 28px 18px; text-align: center; color: var(--muted);
+}
+.empty-state span { font-size: 30px; display: block; margin-bottom: 8px; }
+.empty-state b { color: var(--text); font-size: 14px; display: block; margin-bottom: 4px; }
+.empty-state p { font-size: 12px; line-height: 1.5; }
+
+/* ------------------------------------------------ locatie */
+.loc h3 { font-size: 14px; margin-bottom: 4px; }
+.loc .grow { flex: 1; min-width: 0; }
+.loc-form h3 { font-size: 15px; }
+.loc-form > p { color: var(--dim); font-size: 12.5px; margin-top: 6px; line-height: 1.55; }
+.loc-row { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+.loc-row input {
+  width: 100%;
+  background: var(--panel-2); border: 1px solid var(--border-2);
+  border-radius: 13px; padding: 13px 15px;
+  color: var(--text); font-family: var(--sans); font-size: 15px;
+  outline: none; min-height: 48px;
+}
+.loc-row input:focus { border-color: var(--accent); background: var(--panel); }
+.loc-row input::placeholder { color: var(--muted); }
+.loc-alt { display: flex; gap: 8px; margin-top: 10px; }
+.loc-alt .btn { flex: 1; }
+.loc-foot { margin-top: 14px; display: flex; align-items: center; justify-content: center; }
+.link-look {
+  background: none; border: 0; color: var(--muted);
+  font-family: var(--sans); font-size: 12.5px; cursor: pointer;
+  text-decoration: underline; text-underline-offset: 3px;
+  min-height: 40px; padding: 8px;
+}
+.loc-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.loc-head h3 { font-size: 15px; margin-bottom: 0; flex: 1; min-width: 0; }
+.loc-teaser { display: flex; gap: 13px; align-items: flex-start; }
+.loc-teaser .a-emoji, .loc-head .a-emoji { font-size: 21px; line-height: 1.2; }
+.loc-teaser p { color: var(--dim); font-size: 12.5px; line-height: 1.55; margin-top: 3px; }
+.loc-teaser .btn { margin-top: 10px; }
+
+/* ------------------------------------------------ toast & misc */
+.toast {
+  position: absolute;
+  bottom: 26px; left: 50%;
+  transform: translateX(-50%) translateY(8px);
+  background: #223127;
+  border: 1px solid rgba(255,255,255,.12);
+  color: #f2f7f1;
+  font-size: 12.5px;
+  padding: 11px 18px;
+  border-radius: 12px;
+  box-shadow: 0 14px 34px rgba(20, 45, 30, 0.3);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .18s, transform .18s;
+  z-index: 200;
+  display: flex; align-items: center; gap: 9px;
+  max-width: 320px;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+.toast svg { width: 14px; height: 14px; color: var(--amber); flex: 0 0 14px; }
+
+.muted { color: var(--muted); }
+.note { font-size: 11.5px; color: var(--muted); line-height: 1.55; }
+</style>
+</head>
+<body>
+
+<div class="stage">
+  <div class="phone">
+    <div class="screen">
+      <div class="app" id="app">
+        <header class="m-head">
+          <span class="m-logo">SILENT</span>
+          <span class="m-tag">Jouw bos, gehoord.</span>
+          <span class="chip-version">demo</span>
+        </header>
+
+        <main class="m-main">
+
+          <!-- TAB: OPNEMEN (echte microfoonopname) -->
+          <section class="m-step active" id="scr-opnemen">
+            <div class="m-hero">
+              <h1>Neem <span class="u">echt op</span>, waar je nu staat</h1>
+              <p>Dit is een echte opname met je microfoon. Niets wordt verstuurd of opgeslagen — het blijft in je browser.</p>
+            </div>
+            <div class="rec-center">
+              <button class="rec-btn" id="rec-btn" aria-label="Opnemen"><span class="rec-inner"></span></button>
+              <div class="rec-timer" id="rec-timer">00:00</div>
+              <div class="rec-status" id="rec-status">Tik om op te nemen</div>
+              <div class="rec-live" id="rec-live" hidden><span class="live-dot"></span>live</div>
+            </div>
+            <div id="rec-playback"></div>
+            <div class="m-trust">
+              <div>🎧 Beste resultaat: 1 minuut, blijf rustig staan</div>
+              <div>🎙️ Alleen geluid — geen camera's nodig</div>
+              <div>🔒 Je opname blijft op dit toestel</div>
+            </div>
+          </section>
+
+          <!-- TAB: INLEVEREN -->
+          <section class="m-step" id="scr-inleveren">
+            <div class="m-hero">
+              <h1>Lever je <span class="u">fragment</span> in</h1>
+              <p>Kies een geluidsbestand van je toestel. SILENT leest alleen de naam en grootte — het bestand zelf blijft op je toestel.</p>
+            </div>
+            <div class="dropzone" id="dropzone">
+              <div class="dz-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M5 11a7 7 0 0 0 14 0"/><line x1="12" y1="18" x2="12" y2="21"/></svg>
+              </div>
+              <div class="dz-title">Tik om een geluidsbestand te kiezen</div>
+              <div class="dz-or">of tik onderaan op 🎙️ Opnemen</div>
+              <button class="btn primary" id="pick-btn">Kies een bestand</button>
+              <div class="dz-note">WAV of MP3 · een telefoonopname is prima</div>
+            </div>
+            <input type="file" id="file-input" accept="audio/*" hidden>
+            <div id="file-playback"></div>
+          </section>
+
+          <!-- TAB: RESULTATEN -->
+          <section class="m-step" id="scr-resultaten">
+            <div class="m-hero">
+              <h1>Jouw <span class="u">metingen</span></h1>
+              <p>Alles wat jij deze sessie écht hebt ingeleverd, met het echte tijdstip. Er is nog geen analyse — daarom staan er geen cijfers bij.</p>
+            </div>
+            <div id="hist-list"></div>
+            <button class="btn" id="export-btn" data-action="export" hidden>⬇️ Metingen exporteren (.txt)</button>
+            <div class="m-card loc" id="loc-card">
+              <div class="loc-teaser">
+                <span class="a-emoji">📍</span>
+                <div class="grow">
+                  <h3>Locatie van je metingen</h3>
+                  <p>Voeg je locatie toe. In de echte versie vergelijken we je metingen dan met de natuur in de buurt: soorten die daar thuishoren, het weer van die week en een eerlijkere score.</p>
+                </div>
+              </div>
+              <button class="btn sm" data-loc="open" style="width:100%;margin-top:10px">Locatie toevoegen</button>
+            </div>
+            <div class="m-trust">
+              <div>📈 Elke meting komt hier automatisch bij</div>
+              <div>🔒 Alles blijft lokaal in je browser</div>
+            </div>
+          </section>
+
+        </main>
+        <footer style="text-align:center;color:var(--muted);font-size:10.5px;padding:14px 0 24px">SILENT · testversie · de echte analyse komt nog</footer>
+      </div>
+
+      <nav class="tabbar" id="tabbar">
+        <button class="tab active" data-tab="opnemen"><span class="t-ico">🎙️</span><span>Opnemen</span></button>
+        <button class="tab" data-tab="inleveren"><span class="t-ico">📂</span><span>Inleveren</span></button>
+        <button class="tab" data-tab="resultaten"><span class="t-ico">📊</span><span>Resultaten</span></button>
+      </nav>
+
+      <div class="toast" id="toast">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><line x1="12" y1="8" x2="12" y2="13"/><circle cx="12" cy="16.4" r="0.4" fill="currentColor"/></svg>
+        <span id="toast-msg">Testversie — deze actie doet nog niets.</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="stage-note">
+    📱 <b>Telefoonversie</b> — preview op je pc. Op een echte gsm opent deze pagina fullscreen.<br>
+    <a href="index.html">← terug naar de bureaubladversie</a>
+  </div>
+</div>
+
+<script>
+const byId = id => document.getElementById(id);
+const esc = s => (s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+let toastTimer = null;
+function showToast(msg) {
+  byId('toast-msg').textContent = msg || 'Testversie.';
+  const t = byId('toast');
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2400);
+}
+
+/* ---------- schermen & tabs ---------- */
+const SCREENS = ['opnemen', 'inleveren', 'resultaten'];
+const TAB_OF = { opnemen: 'opnemen', inleveren: 'inleveren', resultaten: 'resultaten' };
+
+function showScreen(name) {
+  SCREENS.forEach(n => byId('scr-' + n).classList.toggle('active', n === name));
+  document.querySelectorAll('#tabbar .tab').forEach(b => b.classList.toggle('active', b.dataset.tab === TAB_OF[name]));
+  byId('app').scrollTop = 0;
+}
+
+/* ---------- echt opnemen met de microfoon ---------- */
+let mediaStream = null, recorder = null, recChunks = [], recStart = 0, recTick = null, recBlobUrl = null, recDurTxt = '00:00';
+
+function fmtSecs(ms) {
+  const s = Math.floor(ms / 1000);
+  return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+}
+function setRecStatus(txt, isErr) {
+  const st = byId('rec-status');
+  st.textContent = txt;
+  st.classList.toggle('err', !!isErr);
+}
+async function toggleRec() {
+  if (recorder && recorder.state === 'recording') { stopRec(); return; }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+    setRecStatus('Opnemen wordt hier niet ondersteund — gebruik de tab Inleveren.', true);
+    return;
+  }
+  try {
+    mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch (e) {
+    setRecStatus('Geen microfoon-toegang — check de permissies, of gebruik Inleveren.', true);
+    return;
+  }
+  recChunks = [];
+  recorder = new MediaRecorder(mediaStream);
+  recorder.ondataavailable = e => { if (e.data && e.data.size) recChunks.push(e.data); };
+  recorder.onstop = onRecStopped;
+  recorder.start();
+  recStart = Date.now();
+  byId('rec-timer').textContent = '00:00';
+  byId('rec-live').hidden = false;
+  byId('rec-btn').classList.add('recording');
+  setRecStatus('Opname bezig — tik om te stoppen');
+  recTick = setInterval(() => {
+    byId('rec-timer').textContent = fmtSecs(Date.now() - recStart);
+  }, 500);
+}
+function stopRec() {
+  if (recTick) { clearInterval(recTick); recTick = null; }
+  recDurTxt = fmtSecs(Date.now() - recStart);
+  if (recorder && recorder.state !== 'inactive') recorder.stop();
+}
+function onRecStopped() {
+  if (mediaStream) mediaStream.getTracks().forEach(t => t.stop());
+  byId('rec-live').hidden = true;
+  byId('rec-btn').classList.remove('recording');
+  setRecStatus('Tik om op te nemen');
+  byId('rec-timer').textContent = '00:00';
+  if (recBlobUrl) URL.revokeObjectURL(recBlobUrl);
+  const blob = new Blob(recChunks, { type: (recorder && recorder.mimeType) || 'audio/webm' });
+  recBlobUrl = URL.createObjectURL(blob);
+  byId('rec-playback').innerHTML = `
+    <div class="m-card pb-card">
+      <h3>🎙️ Opname klaar · ${recDurTxt}</h3>
+      <audio controls src="${recBlobUrl}"></audio>
+      <div class="pb-actions">
+        <button class="btn primary" id="pb-submit">Inleveren als meting</button>
+        <button class="btn" id="pb-retry">Opnieuw opnemen</button>
+      </div>
+    </div>`;
+  byId('pb-submit').addEventListener('click', () => {
+    addHistItem('🎙️ Eigen opname · ' + recDurTxt, 'opname');
+    byId('rec-playback').innerHTML = '';
+    showScreen('resultaten');
+    showToast('Meting opgeslagen in je lijst — de echte analyse komt nog.');
+  });
+  byId('pb-retry').addEventListener('click', () => {
+    if (recBlobUrl) { URL.revokeObjectURL(recBlobUrl); recBlobUrl = null; }
+    byId('rec-playback').innerHTML = '';
+  });
+}
+
+/* ---------- metingen: alleen wat jij écht inlevert ---------- */
+let history = [];
+function addHistItem(n, bron) {
+  const nu = new Date();
+  const tijd = String(nu.getHours()).padStart(2, '0') + ':' + String(nu.getMinutes()).padStart(2, '0');
+  history.unshift({ n, bron, tijd });
+  renderHistory();
+}
+function renderHistory() {
+  byId('export-btn').hidden = !history.length;
+  if (!history.length) {
+    byId('hist-list').innerHTML = `
+      <div class="empty-state">
+        <span>📭</span>
+        <b>Nog geen metingen</b>
+        <p>Doe je eerste meting via de tabs Opnemen of Inleveren. Alles wat hier komt, is echt van jou.</p>
+      </div>`;
+    return;
+  }
+  byId('hist-list').innerHTML = history.map(h => `
+    <div class="hist-item">
+      <span class="hist-score">${h.bron === 'opname' ? '🎙️' : '📄'}</span>
+      <span class="hist-info"><b>${esc(h.n)}</b><span>ingeleverd om ${h.tijd}</span></span>
+      <span class="hist-tag">${h.bron === 'opname' ? 'opname' : 'bestand'}</span>
+    </div>`).join('');
+}
+
+/* ---------- echte export van je eigen metingen ---------- */
+function exportMetingen() {
+  if (!history.length) return;
+  const nu = new Date();
+  const pad = x => String(x).padStart(2, '0');
+  const naam = 'SILENT-metingen-' + nu.getFullYear() + pad(nu.getMonth() + 1) + pad(nu.getDate()) + '-' + pad(nu.getHours()) + pad(nu.getMinutes()) + '.txt';
+  const regels = [
+    'SILENT — mijn metingen',
+    'Geëxporteerd op: ' + nu.toLocaleString('nl-NL'),
+    'Aantal metingen: ' + history.length,
+    '',
+    ...history.map(h => '- ' + h.n + ' (' + (h.bron === 'opname' ? 'opname' : 'bestand') + ', ingeleverd om ' + h.tijd + ')'),
+    '',
+    'Er is nog geen automatische analyse: SILENT kan geluid nog niet onderzoeken.'
+  ];
+  const blob = new Blob([regels.join('\n')], { type: 'text/plain' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = naam;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+/* ---------- locatie ---------- */
+let locName = '';
+
+function renderLocTeaser() {
+  byId('loc-card').innerHTML = `
+    <div class="loc-teaser">
+      <span class="a-emoji">📍</span>
+      <div class="grow">
+        <h3>Nog preciezer weten?</h3>
+        <p>Voeg je locatie toe. In de echte versie vergelijken we dan met de natuur in de buurt: soorten die daar thuishoren, het weer van die week en een eerlijkere score.</p>
+      </div>
+    </div>
+    <button class="btn sm" data-loc="open" style="width:100%;margin-top:10px">Locatie toevoegen</button>`;
+}
+
+function renderLocForm(prev) {
+  byId('loc-card').innerHTML = `
+    <div class="loc-form">
+      <h3>📍 Waar is deze opname gemaakt?</h3>
+      <p>Plaats, postcode of gebied. In deze demo blijft je locatie lokaal in je browser; in de echte versie vergelijken we hiermee met de natuur in de buurt.</p>
+      <div class="loc-row">
+        <input id="loc-input" type="text" placeholder="Bijv. Eemnes, 3755 of 'bos achter mijn huis'" value="${esc(prev)}">
+        <button class="btn primary" data-loc="apply">Toepassen</button>
+      </div>
+      <div class="loc-alt">
+        <button class="btn sm" data-loc="gps">📡 Mijn locatie (echt)</button>
+      </div>
+      <div class="loc-foot">
+        <button class="link-look" data-loc="close">Nog even niet — terug</button>
+      </div>
+    </div>`;
+  byId('loc-input').focus({ preventScroll: true });
+}
+
+function renderLocPrecisie(name, coords) {
+  locName = (name || '').trim() || 'jouw gebied';
+  byId('loc-card').innerHTML = `
+    <div class="loc-head">
+      <span class="a-emoji">📍</span>
+      <h3>Locatie opgeslagen</h3>
+    </div>
+    <span class="chip ok" style="margin-top:8px"><span class="dot"></span>${esc(locName)}</span>
+    ${coords ? `<p class="note" style="margin-top:8px">Coördinaten: ${esc(coords)}</p>` : ''}
+    <p class="note" style="margin-top:10px">In deze demo gebeurt hier verder niets mee. In de echte versie vergelijken we met de soorten die in jouw gebied thuishoren en met het weer van die week — voor een eerlijkere score.</p>
+    <button class="btn sm" data-loc="edit" style="width:100%;margin-top:14px">Locatie wijzigen</button>`;
+}
+
+/* ---------- init ---------- */
+document.addEventListener('DOMContentLoaded', () => {
+
+  const fi = byId('file-input');
+  byId('dropzone').addEventListener('click', e => { if (e.target.tagName !== 'INPUT' && e.target.tagName !== 'BUTTON') fi.click(); });
+  byId('pick-btn').addEventListener('click', e => { e.stopPropagation(); fi.click(); });
+  fi.addEventListener('change', () => {
+    const f = fi.files[0];
+    if (!f) return;
+    const mb = (f.size / 1048576).toFixed(1);
+    byId('file-playback').innerHTML = `
+      <div class="m-card pb-card">
+        <h3>📄 ${esc(f.name)}</h3>
+        <p class="note">${mb} MB · klaar om in te leveren</p>
+        <audio controls src="${URL.createObjectURL(f)}"></audio>
+        <div class="pb-actions">
+          <button class="btn primary" id="fp-submit">Inleveren als meting</button>
+          <button class="btn" id="fp-clear">Ander bestand</button>
+        </div>
+      </div>`;
+    byId('fp-submit').addEventListener('click', () => {
+      addHistItem(f.name, 'bestand');
+      byId('file-playback').innerHTML = '';
+      fi.value = '';
+      showScreen('resultaten');
+      showToast('Meting opgeslagen in je lijst — de echte analyse komt nog.');
+    });
+    byId('fp-clear').addEventListener('click', () => {
+      fi.value = '';
+      byId('file-playback').innerHTML = '';
+    });
+  });
+
+  byId('rec-btn').addEventListener('click', toggleRec);
+
+  document.addEventListener('click', e => {
+    const tabBtn = e.target.closest('[data-tab]');
+    if (tabBtn) { showScreen(tabBtn.dataset.tab); return; }
+
+    if (e.target.closest('[data-action="export"]')) { exportMetingen(); return; }
+
+    const locBtn = e.target.closest('[data-loc]');
+    if (locBtn) {
+      const actie = locBtn.dataset.loc;
+      if (actie === 'open') renderLocForm('');
+      else if (actie === 'gps') {
+        if (!navigator.geolocation) { showToast('GPS werkt niet in deze browser.'); return; }
+        showToast('Locatie bepalen…');
+        navigator.geolocation.getCurrentPosition(
+          pos => {
+            const c = pos.coords.latitude.toFixed(2) + '° N, ' + pos.coords.longitude.toFixed(2) + '° E';
+            renderLocPrecisie(c, c);
+            byId('loc-card').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          },
+          () => showToast('Geen toegang tot je locatie — typ hem zelf in.'),
+          { timeout: 8000 }
+        );
+      }
+      else if (actie === 'apply') {
+        const v = (byId('loc-input').value || '').trim();
+        if (!v) { showToast('Vul eerst een plaats of postcode in.'); return; }
+        renderLocPrecisie(v);
+        byId('loc-card').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+      else if (actie === 'edit') renderLocForm(locName);
+      else if (actie === 'close') renderLocTeaser();
+      return;
+    }
+  });
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && document.activeElement && document.activeElement.id === 'loc-input') {
+      const v = (byId('loc-input').value || '').trim();
+      if (v) renderLocPrecisie(v);
+      else showToast('Vul eerst een plaats of postcode in.');
+    }
+  });
+
+  renderHistory();
+  showScreen('opnemen');
+});
+</script>
+</body>
+</html>
